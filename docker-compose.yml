@@ -1,13 +1,11 @@
-version: '3.8'
-
 services:
   minecraft-monitor:
     container_name: minecraft-monitor
-    image: cachamber/minecraft-monitor
-    build: 
+    image: ghcr.io/cachamber/bedrock_monitor:latest
+    build:
       context: .
       tags:
-        - "cachamber/minecraft-monitor:latest"
+        - "ghcr.io/cachamber/bedrock_monitor:latest"
     ports:
       - "3001:3001"
     volumes:
@@ -18,6 +16,7 @@ services:
       - NODE_ENV=production
       - UID=${UID:-1000}
       - GID=${GID:-1000}
+      - TRUST_PROXY=${TRUST_PROXY:-1}
     restart: unless-stopped
 volumes:
   player-data:
