@@ -36,7 +36,6 @@ function parseTrustProxy(value) {
 app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY ?? config.trustProxy));
 
 // State management
-let logData = [];
 let cachedPlayers = [];
 let cacheTimestamp = 0;
 let mqttConnected = false;
