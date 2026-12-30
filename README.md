@@ -165,11 +165,21 @@ services:
       - NODE_ENV=production
       - UID=${UID:-1000}
       - GID=${GID:-1000}
+      - TRUST_PROXY=${TRUST_PROXY:-1}
     restart: unless-stopped
 
 volumes:
   player-data:
 ```
+
+### Reverse Proxy Configuration (`TRUST_PROXY`)
+
+Express trusts a single reverse proxy hop by default (`TRUST_PROXY=1`) so `express-rate-limit` correctly reads `X-Forwarded-For` headers without raising `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR`. Override it via the `TRUST_PROXY` environment variable or `trustProxy` in `src/config.json`:
+
+- `1` (default) — single reverse proxy (e.g., nginx, Traefik, Caddy)
+- `2` (or higher) — multiple proxy hops (e.g., Cloudflare Tunnel + nginx)
+- `false` — exposed directly with no reverse proxy
+- Express values such as `loopback` or a CIDR subnet (e.g., `10.0.0.0/8`)
 
 ### User Configuration
 

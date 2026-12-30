@@ -42,7 +42,14 @@ function App() {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      
+
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          `Expected JSON from /api/player-data but received ${contentType || 'non-JSON response'}. Check your reverse proxy routing and TRUST_PROXY configuration.`
+        );
+      }
+
       const data = await response.json();
       
       if (data.players) {
@@ -73,6 +80,11 @@ function App() {
       try {
         const response = await fetch('/api/config');
         if (response.ok) {
+          const contentType = response.headers.get('content-type') || '';
+          if (!contentType.includes('application/json')) {
+            console.error(`Expected JSON from /api/config but received ${contentType || 'non-JSON response'}`);
+            return;
+          }
           const config = await response.json();
           if (config.background) setBackground(config.background);
           if (config.pollingInterval) setPollingInterval(config.pollingInterval);

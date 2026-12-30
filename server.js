@@ -22,6 +22,19 @@ try {
   process.exit(1);
 }
 
+// Trust proxy setting for deployments behind a reverse proxy (e.g. nginx, Traefik, Caddy)
+function parseTrustProxy(value) {
+  if (value === undefined || value === null || value === '') return 1;
+  if (typeof value === 'boolean' || typeof value === 'number') return value;
+  const normalized = String(value).trim().toLowerCase();
+  if (normalized === 'false') return false;
+  if (normalized === 'true') return true;
+  if (/^\d+$/.test(normalized)) return Number(normalized);
+  return value;
+}
+
+app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY ?? config.trustProxy));
+
 // State management
 let logData = [];
 let cachedPlayers = [];
@@ -309,6 +322,11 @@ app.get('/api/health', (req, res) => {
     uptime: process.uptime(),
     memory: process.memoryUsage()
   });
+});
+
+// Return JSON 404 for unknown API routes instead of falling through to index.html
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'API endpoint not found' });
 });
 
 app.get('*', (req, res) => {
