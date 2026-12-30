@@ -24,7 +24,7 @@ function getFreePort() {
   });
 }
 
-function request(port, method, urlPath, body) {
+function request(port, method, urlPath, body, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const payload = body !== undefined ? JSON.stringify(body) : null;
     const req = http.request(
@@ -33,12 +33,15 @@ function request(port, method, urlPath, body) {
         port,
         path: urlPath,
         method,
-        headers: payload
-          ? {
-              'Content-Type': 'application/json',
-              'Content-Length': Buffer.byteLength(payload),
-            }
-          : undefined,
+        headers: {
+          ...(payload
+            ? {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(payload),
+              }
+            : {}),
+          ...extraHeaders,
+        },
       },
       (res) => {
         const chunks = [];
@@ -123,6 +126,14 @@ async function main() {
     assert.equal(typeof health.json?.uptime, 'number', 'Health uptime should be a number');
     console.log('PASS: GET /api/health');
 
+    // 1b. Reverse proxy X-Forwarded-For handling (no express-rate-limit validation error)
+    const proxied = await request(port, 'GET', '/api/health', undefined, {
+      'X-Forwarded-For': '203.0.113.10',
+    });
+    assert.equal(proxied.status, 200, 'GET /api/health with X-Forwarded-For should return 200');
+    assert.ok(!stderr.includes('ERR_ERL_'), `Unexpected express-rate-limit error:\n${stderr}`);
+    console.log('PASS: X-Forwarded-For accepted without rate-limit ValidationError');
+
     // 2. Config endpoint
     const cfg = await request(port, 'GET', '/api/config');
     assert.equal(cfg.status, 200, 'GET /api/config should return 200');
@@ -180,6 +191,16 @@ async function main() {
       assert.equal(res.status, 200, `${type} should return 200`);
     }
     console.log('PASS: server lifecycle events');
+
+    // 6b. Unknown API route returns JSON 404 instead of index.html
+    const notFound = await request(port, 'GET', '/api/does-not-exist');
+    assert.equal(notFound.status, 404, 'Unknown /api route should return 404');
+    assert.ok(
+      (notFound.headers['content-type'] || '').includes('application/json'),
+      'Unknown /api route should return JSON'
+    );
+    assert.equal(notFound.json?.error, 'API endpoint not found');
+    console.log('PASS: unknown /api route returns JSON 404');
 
     // 7. Static frontend serving (when built, or required in CI)
     if (fs.existsSync(BUILD_INDEX) || process.env.REQUIRE_BUILD === 'true') {
